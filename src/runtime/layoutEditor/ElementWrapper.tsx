@@ -41,6 +41,9 @@ export interface ElementWrapperProps {
 const MIN_SIZE = 10
 const RESIZE_MARGIN = 8
 const SNAP_THRESHOLD_SCREEN_PX = 6
+// Visible grip handle size, in on-screen pixels. Smaller than RESIZE_MARGIN's grab band either side of
+// the edge, so a handle always sits entirely inside the zone interact.js already treats as a resize.
+const HANDLE_SCREEN_PX = 9
 
 // One wrapper for every element type — interact.js handles drag/resize uniformly regardless of
 // element.type, which only decides what renders inside. (react-rnd was tried first per the original
@@ -220,6 +223,7 @@ const ElementWrapper = (props: ElementWrapperProps): React.ReactElement => {
       {isMapFrame
         ? <MapFramePlaceholder element={element as MapFrameElement} />
         : <canvas ref={canvasRef} width={element.w} height={element.h} style={{ width: '100%', height: '100%', display: 'block' }} />}
+      {isSelected && interactive && <GripHandles zoom={zoom} />}
     </div>
   )
 }
@@ -271,6 +275,51 @@ function paintElement (ctx: CanvasRenderingContext2D, element: LayoutElement, vi
     case 'mapFrame':
       break
   }
+}
+
+// Purely visual: interact.js already resizes from any point within RESIZE_MARGIN of an edge (its edge
+// check is measured from the element's rect, so the half of each handle hanging outside the box still
+// counts), so these only show where to grab. They're DOM children of the wrapper, never painted onto
+// the element canvas, so they can't end up in the printed output. Sized as HANDLE_SCREEN_PX / zoom
+// because the page is CSS-scaled by `zoom` — this keeps them the same on-screen size at every zoom.
+const HANDLE_POSITIONS: Array<{ left: string; top: string; cursor: string }> = [
+  { left: '0%', top: '0%', cursor: 'nwse-resize' },
+  { left: '50%', top: '0%', cursor: 'ns-resize' },
+  { left: '100%', top: '0%', cursor: 'nesw-resize' },
+  { left: '100%', top: '50%', cursor: 'ew-resize' },
+  { left: '100%', top: '100%', cursor: 'nwse-resize' },
+  { left: '50%', top: '100%', cursor: 'ns-resize' },
+  { left: '0%', top: '100%', cursor: 'nesw-resize' },
+  { left: '0%', top: '50%', cursor: 'ew-resize' }
+]
+
+function GripHandles ({ zoom }: { zoom: number }): React.ReactElement {
+  const size = HANDLE_SCREEN_PX / zoom
+  const border = 1.5 / zoom
+  return (
+    <React.Fragment>
+      {HANDLE_POSITIONS.map((pos, index) => (
+        <div
+          key={index}
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: pos.left,
+            top: pos.top,
+            width: size,
+            height: size,
+            marginLeft: -size / 2,
+            marginTop: -size / 2,
+            boxSizing: 'border-box',
+            backgroundColor: '#ffffff', // the page is always white (Canvas.tsx), whatever the app theme
+            border: `${border}px solid var(--sys-color-primary)`,
+            cursor: pos.cursor,
+            zIndex: 1
+          }}
+        />
+      ))}
+    </React.Fragment>
+  )
 }
 
 // Reflects the element's own Container styling (border/fill/corner radius — the same fields every
