@@ -299,7 +299,7 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
   }
 
   return (
-    <div className="print-studio jimu-widget p-3 d-flex flex-column" style={{ height: '100%' }}>
+    <div className="print-studio jimu-widget p-3 d-flex flex-column" style={{ height: '100%', color: 'var(--sys-color-surface-paper-text)' }}>
       {useMapWidgetId
         ? <JimuMapViewComponent useMapWidgetId={useMapWidgetId} onActiveViewChange={setJimuMapView} />
         : <div className="text-disabled">{translate('noMapWidget')}</div>}
