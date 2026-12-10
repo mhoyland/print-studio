@@ -50,6 +50,7 @@ const TextProps = (props: TextPropsProps): React.ReactElement => {
           value={element.text}
           onChange={(evt) => { onChange({ text: evt.target.value }) }}
         />
+        <div className="text-disabled mt-1" style={{ fontSize: 11, lineHeight: 1.4 }}>{translate('textTagsHint')}</div>
 
         <div className="mt-2">
           <Label size="sm">{translate('font')}</Label>

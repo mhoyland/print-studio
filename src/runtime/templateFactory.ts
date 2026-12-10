@@ -4,11 +4,11 @@ import { getPageSizePx } from './pageSize'
 // Template construction shared by the Setting panel's New/Duplicate (TemplateManager.tsx) and the
 // runtime's viewer-created templates (TemplatePicker.tsx, WidgetConfig.allowViewerCreateTemplates).
 
-// A brand new template starts as a blank page with just a full-page map frame — the rest is built from
-// the Toolbar. The designer's map frame starts locked, so later viewers can't nudge it by accident; a
-// viewer's own new template starts with it unlocked, since they are its designer.
+// A brand new template starts as a blank A4 portrait page with just a full-page map frame — the rest is
+// built from the Toolbar. The designer's map frame starts locked, so later viewers can't nudge it by
+// accident; a viewer's own new template starts with it unlocked, since they are its designer.
 export function createBlankLayout (name: string, options: { mapFrameLocked: boolean }): Layout {
-  const pageSize: Layout['pageSize'] = 'letter'
+  const pageSize: Layout['pageSize'] = 'a4'
   const orientation: Layout['orientation'] = 'portrait'
   const { w, h } = getPageSizePx({ pageSize, orientation })
   const margin = Math.round(w * 0.03)

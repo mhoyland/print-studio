@@ -33,6 +33,19 @@ Some templates have text you can change before printing, such as the title or a 
 
 Your text is used only for this print; it doesn't change the template.
 
+#### Text tags
+
+Type one of these tags in any text, in a template or in a box before printing, and it's filled in on the printed page:
+
+| Tag | Prints | Example |
+|---|---|---|
+| `{date}` | The date it's printed | 10/12/2026 |
+| `{time}` | The time it's printed | 4:35 pm |
+| `{scale}` | The scale the map printed at | 1:10,000 |
+| `{user}` | Your name, as signed in | Jane Citizen |
+
+For example, `Printed {date} by {user}`. Tags can be typed in capitals too (`{DATE}`). The layout editor shows the tag as typed; the preview and the printed file show its value. Anything else in braces is printed exactly as typed, so check the spelling if a tag appears on the page.
+
 ### Showing the print area
 
 Tick **Show print area** to outline and shade the part of the map that will be printed. The shaded box has the same shape as the map on the page, so what's inside it is what you get.
@@ -126,7 +139,7 @@ Your changes only last until you close or reload the app, and they never change 
 
 If the app allows it, the template list has **+ New template**, and each template has a **Duplicate** button (two overlapping squares):
 
-- **New template** starts a blank page with a map on it.
+- **New template** starts a blank A4 portrait page with a map on it.
 - **Duplicate** copies a template, including any changes you've made to it, so you can keep them as your own.
 
 Either way, the new template opens straight in the layout editor (see [The layout editor](#the-layout-editor)). Your own templates are fully yours: you can move, resize, add and delete anything, and change the page size and orientation.
@@ -169,7 +182,7 @@ This part explains how to add Print Studio to an app and design its templates in
 
 The **Templates** section lists the app's templates, with buttons to:
 
-- **New**: create a template (a blank Letter page with a map frame) and open it in the layout editor.
+- **New**: create a template (a blank A4 portrait page with a map frame) and open it in the layout editor.
 - **Edit**: open a template in the layout editor.
 - **Duplicate**: copy a template.
 - **Export to file** / **Import**: save a template as a `.json` file, or load one, for example to reuse a template in another app.
@@ -197,7 +210,7 @@ Click **Save layout** to keep your changes, then save the app.
 | Element | What it shows | Main settings |
 |---|---|---|
 | **Map** | The map, as captured when printing. Every template has exactly one, and it can't be deleted. | Position, size, border, corner radius. |
-| **Text** | Titles, subtitles, notes. | Content, font (Arial, Times New Roman, Courier New), size, weight, colour, alignment. Tick **Editable at runtime** to let viewers change the text before printing; the element's name becomes the label of its box in the panel. |
+| **Text** | Titles, subtitles, notes. | Content, font (Arial, Times New Roman, Courier New), size, weight, colour, alignment. Tick **Editable at runtime** to let viewers change the text before printing; the element's name becomes the label of its box in the panel. Text can include the [text tags](#text-tags) `{date}`, `{time}`, `{scale}` and `{user}`. |
 | **Rectangle** | Boxes and neatlines. | Border, corner radius, fill. **Arrange** moves it to the front or back. |
 | **Image** | Logos and pictures. | **Upload** a PNG or SVG (up to 1 MB), or choose an image from **Portal**. **Lock aspect ratio**. |
 | **North pt** | A north arrow. | Style (classic, compass, minimal, compass rose), colour, **Sync to map rotation** or a fixed rotation. |

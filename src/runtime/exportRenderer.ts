@@ -15,12 +15,15 @@ import { getPageSizePx } from './pageSize'
 import { captureMap, type CaptureWarning } from './mapCapture'
 import { PAGE_PX_PER_INCH, type PrintGeometry } from './printGeometry'
 import type { Painter } from './elementRenderers/painter'
+import { getTextTagValues, resolveTextTags, type TextTagValues } from './textTags'
 
 export interface RenderOptions {
   view: __esri.MapView | __esri.SceneView
   jimuMapView: JimuMapView
   layout: Layout
   textOverrides?: { [elementId: string]: string }
+  // The signed-in user's name, for the {user} text tag (textTags.ts).
+  userName?: string
   // True scale denominator to print the map at (Phase 14); undefined prints the current view.
   printScale?: number
   // Resolution of the captured map image. Defaults to the PNG's own EXPORT_PIXEL_SCALE (300dpi);
@@ -54,6 +57,8 @@ export interface PreparedLayout {
   captureWarnings: CaptureWarning[]
   images: { [elementId: string]: HTMLImageElement }
   textOverrides: { [elementId: string]: string }
+  // What {date}, {time}, {scale} and {user} print as, fixed once per export so every text element agrees.
+  textTagValues: TextTagValues
   attributeRows: { [elementId: string]: string[][] }
   popupData: { [elementId: string]: PopupData | null }
   legendGroups: LegendGroup[]
@@ -87,7 +92,9 @@ export async function prepareLayout (options: RenderOptions): Promise<PreparedLa
   const hasLegend = layout.elements.some((element) => element.type === 'legend')
   const legendGroups = hasLegend ? await computeLegendGroups(view) : []
 
-  return { layout, pageSize: getPageSizePx(layout), view, mapImage, printGeometry, captureWarnings, images, textOverrides, attributeRows, popupData, legendGroups }
+  const textTagValues = getTextTagValues({ printedAt: new Date(), scale: printGeometry?.scale ?? null, userName: options.userName ?? '' })
+
+  return { layout, pageSize: getPageSizePx(layout), view, mapImage, printGeometry, captureWarnings, images, textOverrides, textTagValues, attributeRows, popupData, legendGroups }
 }
 
 // Paints a prepared layout onto any Painter, in page-pixel coordinates. The caller sets up the
@@ -144,7 +151,7 @@ export function paintToCanvas (prepared: PreparedLayout): HTMLCanvasElement {
 function paintElement (painter: Painter, element: LayoutElement, context: PreparedLayout): void {
   switch (element.type) {
     case 'text':
-      renderText(painter, applyTextOverride(element, context.textOverrides))
+      renderText(painter, applyTextOverride(element, context.textOverrides, context.textTagValues))
       break
     case 'image':
       renderImage(painter, element, context.images[element.id])
@@ -173,9 +180,12 @@ function paintElement (painter: Painter, element: LayoutElement, context: Prepar
   }
 }
 
-function applyTextOverride (element: TextElement, overrides: { [elementId: string]: string }): TextElement {
-  const overrideText = overrides[element.id]
-  return overrideText === undefined ? element : { ...element, text: overrideText }
+// The viewer's runtime text (if any) replaces the template's, then text tags are filled in — so a tag
+// works whether the designer put it in the template or the viewer typed it when printing.
+function applyTextOverride (element: TextElement, overrides: { [elementId: string]: string }, tagValues: TextTagValues): TextElement {
+  const text = overrides[element.id] ?? element.text
+  const resolved = resolveTextTags(text, tagValues)
+  return resolved === element.text ? element : { ...element, text: resolved }
 }
 
 // DataSource selection (jimu-core's DataSource.getSelectedRecords) is what stays in sync with a

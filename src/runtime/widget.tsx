@@ -200,6 +200,9 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
   // window.open() as its very first, synchronous statement, before any await, so it stays inside the
   // click handler's user-gesture context and isn't at risk of being blocked as a pop-up. Wrapping this
   // in another async step before calling it would reintroduce that risk.
+  // For the {user} text tag (textTags.ts): the signed-in user's full name, else their username.
+  const userName = props.user?.fullName || props.user?.username || ''
+
   const onPrintPreviewClick = (): void => {
     if (!jimuMapView?.view || !layout) return
     setPrintPreviewError(null)
@@ -209,6 +212,7 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
       jimuMapView,
       layout,
       textOverrides: textValues,
+      userName,
       printScale,
       labels: {
         preparingPreviewTitle: translate('preparingPreviewTitle'),
@@ -234,7 +238,7 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
     setPrintPreviewError(null)
     setCaptureWarnings([])
     setIsExporting(true)
-    const renderOptions = { view: jimuMapView.view, jimuMapView, layout, textOverrides: textValues, printScale, fileName: toFileName(layout.name, format) }
+    const renderOptions = { view: jimuMapView.view, jimuMapView, layout, textOverrides: textValues, userName, printScale, fileName: toFileName(layout.name, format) }
     try {
       const warnings = format === 'pdf'
         ? await exportLayoutToPdf({ ...renderOptions, mapDpi: pdfMapDpi, geoPdf })

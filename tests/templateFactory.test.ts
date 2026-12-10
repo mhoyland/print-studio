@@ -1,9 +1,9 @@
 import { createBlankLayout, duplicateLayout, uniqueTemplateName } from '../src/runtime/templateFactory'
 
 describe('createBlankLayout', () => {
-  it('makes a Letter portrait page with one map frame, locked or not as asked', () => {
+  it('makes an A4 portrait page with one map frame, locked or not as asked', () => {
     const own = createBlankLayout('My template', { mapFrameLocked: false })
-    expect(own.pageSize).toBe('letter')
+    expect(own.pageSize).toBe('a4')
     expect(own.orientation).toBe('portrait')
     expect(own.elements).toHaveLength(1)
     expect(own.elements[0]).toMatchObject({ type: 'mapFrame', locked: false, visible: true })

@@ -223,5 +223,8 @@ export default {
   previewZoomOut: 'Zoom out (−)',
   previewFitPage: 'Fit page',
   previewFullDetail: 'Full detail',
-  previewZoomHint: 'Scroll to zoom · drag to pan · double-click to zoom in or back out'
+  // The quotes are ICU message syntax: they make the braces print literally instead of being read as
+  // message arguments. The hint shows as: Tags filled in when printing: {date}, {time}, {scale}, {user}
+  textTagsHint: "Tags filled in when printing: '{date}', '{time}', '{scale}', '{user}'",
+  previewZoomHint:'Scroll to zoom · drag to pan · double-click to zoom in or back out'
 }
