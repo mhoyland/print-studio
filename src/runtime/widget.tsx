@@ -215,7 +215,12 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
         preparingPreviewBody: translate('preparingPreviewBody'),
         printPreviewFailedTitle: translate('printPreviewFailedTitle'),
         printPreviewFailedBody: translate('printPreviewFailedBody'),
-        close: translate('close')
+        close: translate('close'),
+        zoomIn: translate('previewZoomIn'),
+        zoomOut: translate('previewZoomOut'),
+        fitPage: translate('previewFitPage'),
+        fullDetail: translate('previewFullDetail'),
+        zoomHint: translate('previewZoomHint')
       }
     }).then(setCaptureWarnings).catch(() => { setPrintPreviewError(translate('printPreviewFailed')) })
   }

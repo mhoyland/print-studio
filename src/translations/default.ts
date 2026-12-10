@@ -218,5 +218,10 @@ export default {
   preparingPreviewTitle: 'Preparing preview…',
   preparingPreviewBody: 'Preparing print preview…',
   printPreviewFailedTitle: 'Print preview failed',
-  printPreviewFailedBody: 'Something went wrong generating the print preview. Close this tab and try again.'
+  printPreviewFailedBody: 'Something went wrong generating the print preview. Close this tab and try again.',
+  previewZoomIn: 'Zoom in (+)',
+  previewZoomOut: 'Zoom out (−)',
+  previewFitPage: 'Fit page',
+  previewFullDetail: 'Full detail',
+  previewZoomHint: 'Scroll to zoom · drag to pan · double-click to zoom in or back out'
 }

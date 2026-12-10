@@ -53,7 +53,14 @@ The jpg and png formats are images of the whole page at about 300 dpi.
 
 ### Previewing
 
-Click **Preview** to open the page in a new browser tab and check it before printing. Close the tab with the **Close** button when you're done. To save the file, use **Print** in the panel.
+Click **Preview** to open the page in a new browser tab and check it before printing. The page opens fitted to the tab; zoom in to check small text, symbols and map detail:
+
+- **Zoom:** scroll the mouse wheel (or pinch on a trackpad) over the spot you want, or use the **−** and **+** buttons or keys.
+- **Pan:** drag the page, or use the arrow keys.
+- **Double-click** a spot to zoom in on it; double-click again to see the whole page.
+- **Fit page** (or the **0** key) shows the whole page; **Full detail** (or the **1** key) shows the page at its full print resolution.
+
+Close the tab with the **Close** button when you're done. To save the file, use **Print** in the panel.
 
 If nothing happens when you click Preview, your browser may be blocking pop-ups for this site; allow them and try again.
 
