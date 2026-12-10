@@ -18,7 +18,7 @@ export default {
   printingButton: 'Printing…',
   exportFailed: 'Could not create the file. Please try again.',
   preview: 'Preview',
-  previewHint: 'Open the page in a new tab to check it before printing.',
+  previewHint: 'Show the finished page to check it before printing.',
   advanced: 'Advanced',
   mapPrintingExtents: 'Map printing extents',
   currentMapExtent: 'Current map extent',

@@ -1,4 +1,20 @@
-import { getTextTagValues, resolveTextTags } from '../src/runtime/textTags'
+import { getTextTagValues, resolveTextTags, tagScale } from '../src/runtime/textTags'
+import type { PrintGeometry } from '../src/runtime/printGeometry'
+
+describe('{scale} value', () => {
+  const measured = { scale: 499837 } as unknown as PrintGeometry
+  it('prints the scale asked for when the map was drawn at it', () => {
+    expect(tagScale(500000, measured, [])).toBe(500000)
+  })
+  it('prints the measured scale when the map could not be drawn at the scale asked for', () => {
+    expect(tagScale(500000, measured, [{ kind: 'scaleAdjusted', requestedScale: 500000, actualScale: 480000 }])).toBe(499837)
+    expect(tagScale(500000, measured, [{ kind: 'scaleNotSupportedIn3d' }])).toBe(499837)
+  })
+  it('prints the measured scale for the current map extent', () => {
+    expect(tagScale(undefined, measured, [])).toBe(499837)
+    expect(tagScale(undefined, null, [])).toBeNull()
+  })
+})
 
 describe('text tags', () => {
   const values = getTextTagValues({ printedAt: new Date(2026, 11, 10, 16, 35), scale: 10000.4, userName: 'Jane Citizen' })

@@ -196,10 +196,8 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
     setTextValues((prev) => ({ ...prev, [elementId]: value }))
   }
 
-  // Called directly (not awaited-into) from the button's onClick — openPrintPreview itself calls
-  // window.open() as its very first, synchronous statement, before any await, so it stays inside the
-  // click handler's user-gesture context and isn't at risk of being blocked as a pop-up. Wrapping this
-  // in another async step before calling it would reintroduce that risk.
+  // Preview opens as an overlay over the app (printPreview.ts), not a new tab, so the app's tab stays in
+  // front and a print-scale map can finish drawing off-screen.
   // For the {user} text tag (textTags.ts): the signed-in user's full name, else their username.
   const userName = props.user?.fullName || props.user?.username || ''
 

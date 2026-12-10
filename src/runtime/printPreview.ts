@@ -2,8 +2,8 @@ import type { Layout } from '../config'
 import { paintToCanvas, prepareLayout, type RenderOptions } from './exportRenderer'
 import type { CaptureWarning } from './mapCapture'
 
-// The generated preview document runs in its own browser tab, entirely outside the React/ExB tree
-// (see openPrintPreview below), so it can't call hooks.useTranslation itself — the caller (widget.tsx)
+// The generated preview document runs in its own frame, entirely outside the React/ExB tree (see
+// openPrintPreview below), so it can't call hooks.useTranslation itself — the caller (widget.tsx)
 // translates these labels and passes the finished strings in instead.
 export interface PrintPreviewLabels {
   preparingPreviewTitle: string
@@ -18,12 +18,17 @@ export interface PrintPreviewLabels {
   zoomHint: string
 }
 
-// Preview only: shows the composed page in a new tab so the viewer can check it, with a Close button.
-// Files are made by the widget's own Export button (in the chosen Format), not from here — one place
-// to export keeps the widget simple. The page image is the same ~300dpi composite the PNG export makes.
+// Preview only: shows the composed page in a full-window overlay over the app so the viewer can check
+// it, with zoom, pan and a Close button. Files are made by the widget's own Export button (in the chosen
+// Format), not from here — one place to export keeps the widget simple. The page image is the same
+// ~300dpi composite the PNG export makes.
 //
-// The tab keeps @page print styles sized to the physical page, so if a viewer does print it with the
-// browser's own Print command it still comes out at the right size.
+// Why an overlay and not a new tab: with a print scale ("Current map scale" / "Set map scale") the map
+// is redrawn in a hidden MapView (mapCapture.ts), and browsers stop drawing in a background tab. A tab
+// has to be opened before any await (pop-up blockers), which put the app's tab in the background, so
+// the off-screen map never finished and the preview failed. The overlay keeps the app's tab in front.
+//
+// The preview document keeps @page print styles sized to the physical page, harmless in the frame.
 const CSS_PAGE_SIZE: { [size in Layout['pageSize']]: string } = {
   letter: 'letter',
   // "Tabloid" and "ledger" are the same physical 11×17in page, named for portrait vs landscape use —
@@ -35,48 +40,108 @@ const CSS_PAGE_SIZE: { [size in Layout['pageSize']]: string } = {
   a3: 'A3'
 }
 
-// The window is opened synchronously, before any `await`, and filled in afterward via document.write.
-// Opening *after* an awaited async step is a well-known way to trip popup blockers in stricter
-// browsers (notably Safari, which only allows window.open within the synchronous portion of a
-// user-gesture handler) — opening a blank window immediately and writing into it once rendering
-// finishes sidesteps that risk.
+// The message the preview frame posts to ask the overlay to close (its Close button, or Escape).
+const CLOSE_MESSAGE = 'print-studio-preview-close'
+const OVERLAY_ID = 'print-studio-preview-overlay'
+
+// Shows the overlay at once with a "Preparing preview…" page, then swaps in the finished page.
 // Resolves with any capture warnings (reduced resolution, adjusted scale) for the widget to show.
 export async function openPrintPreview (options: RenderOptions & { labels: PrintPreviewLabels }): Promise<CaptureWarning[]> {
-  const previewWindow = window.open('', '_blank')
-  if (!previewWindow) {
-    throw new Error('Could not open the preview — your browser may have blocked the pop-up.')
-  }
-  writeDocument(previewWindow, buildLoadingHtml(options.labels))
+  const overlay = createOverlay(options.labels)
+  overlay.show(buildLoadingHtml(options.labels))
 
   try {
     const prepared = await prepareLayout(options)
     const dataUrl = paintToCanvas(prepared).toDataURL('image/png')
-    writeDocument(previewWindow, buildPreviewHtml(options.layout, dataUrl, options.labels))
+    if (overlay.isOpen()) overlay.show(buildPreviewHtml(options.layout, dataUrl, options.labels))
     return prepared.captureWarnings
   } catch (error) {
-    writeDocument(previewWindow, buildErrorHtml(options.labels))
+    if (overlay.isOpen()) overlay.show(buildErrorHtml(options.labels))
     throw error
   }
 }
 
-function writeDocument (target: Window, html: string): void {
-  target.document.open()
-  target.document.write(html)
-  target.document.close()
+// A fixed, full-window layer over the app holding a sandboxed frame (scripts only: it can't reach the
+// app, and only talks back by posting CLOSE_MESSAGE). Closing it while still preparing just discards
+// the result when it arrives.
+function createOverlay (labels: PrintPreviewLabels): { show: (html: string) => void, isOpen: () => boolean } {
+  document.getElementById(OVERLAY_ID)?.remove()
+  const previouslyFocused = document.activeElement as HTMLElement | null
+
+  const overlay = document.createElement('div')
+  overlay.id = OVERLAY_ID
+  overlay.setAttribute('role', 'dialog')
+  overlay.setAttribute('aria-modal', 'true')
+  overlay.setAttribute('aria-label', labels.preparingPreviewTitle)
+  Object.assign(overlay.style, {
+    position: 'fixed', inset: '0', zIndex: '2147483000', background: '#cccccc', display: 'flex'
+  })
+  const frame = document.createElement('iframe')
+  frame.setAttribute('sandbox', 'allow-scripts')
+  frame.setAttribute('title', labels.preparingPreviewTitle)
+  Object.assign(frame.style, { flex: '1', width: '100%', height: '100%', border: '0', display: 'block' })
+  overlay.appendChild(frame)
+  document.body.appendChild(overlay)
+
+  let open = true
+  const close = (): void => {
+    if (!open) return
+    open = false
+    window.removeEventListener('message', onMessage)
+    window.removeEventListener('keydown', onKeyDown, true)
+    overlay.remove()
+    previouslyFocused?.focus?.()
+  }
+  const onMessage = (event: MessageEvent): void => {
+    if (event.source === frame.contentWindow && event.data === CLOSE_MESSAGE) close()
+  }
+  // Escape while focus is still in the app (before the frame has taken it).
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') { event.preventDefault(); close() }
+  }
+  window.addEventListener('message', onMessage)
+  window.addEventListener('keydown', onKeyDown, true)
+
+  return {
+    show: (html: string) => {
+      frame.srcdoc = html
+      frame.addEventListener('load', () => { frame.contentWindow?.focus() }, { once: true })
+    },
+    isOpen: () => open
+  }
 }
 
 function buildLoadingHtml (labels: PrintPreviewLabels): string {
-  return baseHtml(labels.preparingPreviewTitle, `<p>${escapeHtml(labels.preparingPreviewBody)}</p>`)
+  return baseHtml(labels.preparingPreviewTitle, `<p>${escapeHtml(labels.preparingPreviewBody)}</p>`, labels)
 }
 
 function buildErrorHtml (labels: PrintPreviewLabels): string {
-  return baseHtml(labels.printPreviewFailedTitle, `<p>${escapeHtml(labels.printPreviewFailedBody)}</p>`)
+  return baseHtml(labels.printPreviewFailedTitle, `<p>${escapeHtml(labels.printPreviewFailedBody)}</p>`, labels)
 }
 
-function baseHtml (title: string, bodyHtml: string): string {
+// The loading and error pages: a message, and the same Close button (and Escape) as the preview.
+function baseHtml (title: string, bodyHtml: string, labels: PrintPreviewLabels): string {
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
-<style>body { font-family: sans-serif; padding: 24px; color: #333; }</style>
-</head><body>${bodyHtml}</body></html>`
+<style>
+  html, body { margin: 0; height: 100%; background: #cccccc; font-family: sans-serif; color: #333; }
+  .toolbar { display: flex; justify-content: flex-end; padding: 10px 16px; background: #2b2b2b; }
+  .toolbar button { padding: 6px 14px; border-radius: 4px; border: none; cursor: pointer; font-size: 13px; color: #fff; background: #555; }
+  .message { padding: 24px; font-size: 15px; }
+</style>
+</head><body>
+  <div class="toolbar"><button id="closeButton" type="button">${escapeHtml(labels.close)}</button></div>
+  <div class="message">${bodyHtml}</div>
+  <script>${closeScript()}</script>
+</body></html>`
+}
+
+function closeScript (): string {
+  return `
+(function () {
+  function closePreview () { parent.postMessage('${CLOSE_MESSAGE}', '*') }
+  document.getElementById('closeButton').addEventListener('click', closePreview)
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); closePreview() } })
+})()`
 }
 
 function buildPreviewHtml (layout: Layout, imageDataUrl: string, labels: PrintPreviewLabels): string {
@@ -144,6 +209,7 @@ function buildPreviewHtml (layout: Layout, imageDataUrl: string, labels: PrintPr
     <img id="page" src="${imageDataUrl}" alt="${title}" draggable="false">
   </div>
   <script>${VIEWER_SCRIPT}</script>
+  <script>${closeScript()}</script>
 </body>
 </html>`
 }
@@ -247,7 +313,6 @@ const VIEWER_SCRIPT = `
   document.getElementById('zoomOut').addEventListener('click', function () { zoomTo(scale / STEP) })
   document.getElementById('fitPage').addEventListener('click', fit)
   document.getElementById('fullDetail').addEventListener('click', function () { zoomTo(1) })
-  document.getElementById('closeButton').addEventListener('click', function () { window.close() })
 
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return

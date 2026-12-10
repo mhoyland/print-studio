@@ -1,4 +1,6 @@
 import { formatScale } from './printScale'
+import type { PrintGeometry } from './printGeometry'
+import type { CaptureWarning } from './mapCapture'
 
 // Dynamic text tags: typed into any text element (in the layout editor, or into a runtime-editable
 // text box when printing) and replaced in the preview, the PNG/JPG and the PDF. The layout editor's
@@ -31,6 +33,16 @@ export function getTextTagValues (sources: TextTagSources): TextTagValues {
     scale: sources.scale && sources.scale > 0 ? formatScale(sources.scale) : '',
     user: sources.userName ?? ''
   }
+}
+
+// The scale {scale} prints. With a print scale the map is drawn at that scale, and the measured value
+// only differs from it by a rounding-sized fraction (1:499,837 for 1:500,000), so the scale asked for
+// is printed. The measured scale is used when the map couldn't be drawn at the scale asked for (the
+// capture's scaleAdjusted / 3D warnings, which the widget also shows) and for "Current map extent".
+export function tagScale (printScale: number | undefined, printGeometry: PrintGeometry | null, warnings: CaptureWarning[]): number | null {
+  const honoured = !warnings.some((warning) => warning.kind === 'scaleAdjusted' || warning.kind === 'scaleNotSupportedIn3d')
+  if (printScale && honoured) return printScale
+  return printGeometry?.scale ?? null
 }
 
 const TAG_PATTERN = new RegExp(`\\{(${TEXT_TAGS.join('|')})\\}`, 'gi')

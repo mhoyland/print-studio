@@ -15,7 +15,7 @@ import { getPageSizePx } from './pageSize'
 import { captureMap, type CaptureWarning } from './mapCapture'
 import { PAGE_PX_PER_INCH, type PrintGeometry } from './printGeometry'
 import type { Painter } from './elementRenderers/painter'
-import { getTextTagValues, resolveTextTags, type TextTagValues } from './textTags'
+import { getTextTagValues, resolveTextTags, tagScale, type TextTagValues } from './textTags'
 
 export interface RenderOptions {
   view: __esri.MapView | __esri.SceneView
@@ -92,7 +92,7 @@ export async function prepareLayout (options: RenderOptions): Promise<PreparedLa
   const hasLegend = layout.elements.some((element) => element.type === 'legend')
   const legendGroups = hasLegend ? await computeLegendGroups(view) : []
 
-  const textTagValues = getTextTagValues({ printedAt: new Date(), scale: printGeometry?.scale ?? null, userName: options.userName ?? '' })
+  const textTagValues = getTextTagValues({ printedAt: new Date(), scale: tagScale(options.printScale, printGeometry, captureWarnings), userName: options.userName ?? '' })
 
   return { layout, pageSize: getPageSizePx(layout), view, mapImage, printGeometry, captureWarnings, images, textOverrides, textTagValues, attributeRows, popupData, legendGroups }
 }
