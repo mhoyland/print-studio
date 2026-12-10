@@ -55,7 +55,10 @@ export async function computeLegendGroups (view: __esri.MapView | __esri.SceneVi
 
   const viewModel = new LegendViewModel({ view })
   try {
-    await reactiveUtils.whenOnce(() => viewModel.state === 'ready')
+    await Promise.race([
+      reactiveUtils.whenOnce(() => viewModel.state === 'ready'),
+      new Promise((resolve) => { setTimeout(resolve, LAYER_WAIT_MS) })
+    ])
     const infos = viewModel.activeLayerInfos.toArray()
     await Promise.all(infos.map(async (info) => { await waitUntilReady(info, reactiveUtils) }))
     return (await Promise.all(infos.map(async (info) => await flattenActiveLayerInfo(info, 0)))).flat()
@@ -64,12 +67,35 @@ export async function computeLegendGroups (view: __esri.MapView | __esri.SceneVi
   }
 }
 
-// `ready` becomes true once an ActiveLayerInfo's own legendElements finish computing (symbol
-// rasterization etc. is itself async) — the view model's own top-level `state === 'ready'` only means
-// the *list* of active layer infos has been populated, not that every one of them has finished, so
-// each is awaited individually (recursively, since group/sublayer children have their own `ready`).
+// The view model's own top-level `state === 'ready'` only means the *list* of active layer infos has
+// been populated, not that every one of them has finished building its legend elements (symbol
+// rasterization etc. is itself async), so each is awaited individually (recursively, since
+// group/sublayer children build their own).
+//
+// `ready` alone can't be waited on: the SDK defines it as `legendElements.length > 0` (or "some child is
+// ready" for a group), so a layer with nothing to show in the legend — no legend content, a failed legend
+// request, out of the current view, a group whose children are all empty — is never ready, and waiting
+// for it hung the preview and the export. A layer has finished when it is ready OR no longer `loading`
+// (a reactive property the SDK sets false once its build ends, success or not; not in the typings). The
+// short delay gives a layer's build time to start before `!loading` is trusted, and LAYER_WAIT_MS caps
+// the wait so one stuck layer can never block printing — it is then simply left out, as the Legend
+// widget does with layers it can't draw.
+const SETTLE_DELAY_MS = 100
+const LAYER_WAIT_MS = 15000
+
 async function waitUntilReady (info: __esri.ActiveLayerInfo, reactiveUtils: typeof __esri.reactiveUtils): Promise<void> {
-  if (!info.ready) await reactiveUtils.whenOnce(() => info.ready)
+  const isLoading = (): boolean => !!(info as unknown as { loading?: boolean }).loading
+  const delay = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms) }) }
+  if (!info.ready) {
+    await Promise.race([
+      reactiveUtils.whenOnce(() => info.ready),
+      (async () => {
+        await delay(SETTLE_DELAY_MS)
+        await reactiveUtils.whenOnce(() => !isLoading())
+      })(),
+      delay(LAYER_WAIT_MS)
+    ])
+  }
   const children = info.children?.toArray?.() ?? []
   await Promise.all(children.map(async (child) => { await waitUntilReady(child, reactiveUtils) }))
 }
