@@ -12,6 +12,8 @@ import PropertiesPanel from './PropertiesPanel'
 import type { ElementBounds } from './ElementWrapper'
 import { createDefaultElement } from './elementDefaults'
 import { useLayoutHistory } from './useLayoutHistory'
+import { EDITOR_CONTENT_CLASS, getEditorKeyAction, nudgePosition } from './editorKeys'
+import { getPageSizePx } from '../pageSize'
 import defaultMessages from '../../translations/default'
 
 export interface LayoutEditorProps {
@@ -57,7 +59,7 @@ const PAGE_SIZE_OPTIONS: Array<{ value: Layout['pageSize']; labelKey: string }> 
 // override, so it wins the cascade regardless of DOM order unless we use !important here too.
 const MODAL_STYLE = `
   .print-export-layout-editor-dialog { width: 96vw !important; max-width: 96vw !important; margin: 4vh auto !important; }
-  .print-export-layout-editor-content { height: 92vh !important; }
+  .${EDITOR_CONTENT_CLASS} { height: 92vh !important; }
 `
 
 // Elements are draggable/resizable (ElementWrapper, via interact.js) and addable from the toolbar for
@@ -100,23 +102,6 @@ const LayoutEditor = (props: LayoutEditorProps): React.ReactElement => {
     window.addEventListener('keydown', onKeyDown)
     return () => { window.removeEventListener('keydown', onKeyDown) }
   }, [pendingElementType])
-
-  // Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z or Ctrl+Y to redo — skipped while focus is inside a text
-  // field so it doesn't hijack the browser's own native undo for whatever's being typed there.
-  const undo = history.undo
-  const redo = history.redo
-  React.useEffect(() => {
-    if (!isOpen) return
-    const onKeyDown = (evt: KeyboardEvent): void => {
-      const tagName = (document.activeElement?.tagName ?? '').toLowerCase()
-      if (tagName === 'input' || tagName === 'textarea') return
-      const isUndo = (evt.ctrlKey || evt.metaKey) && !evt.shiftKey && evt.key.toLowerCase() === 'z'
-      const isRedo = (evt.ctrlKey || evt.metaKey) && (evt.key.toLowerCase() === 'y' || (evt.shiftKey && evt.key.toLowerCase() === 'z'))
-      if (isUndo) { evt.preventDefault(); undo() } else if (isRedo) { evt.preventDefault(); redo() }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => { window.removeEventListener('keydown', onKeyDown) }
-  }, [isOpen, undo, redo])
 
   const handleSave = (): void => {
     history.commitNow()
@@ -186,13 +171,45 @@ const LayoutEditor = (props: LayoutEditorProps): React.ReactElement => {
 
   const selectedElement = layout.elements.find((element) => element.id === selectedElementId)
 
+  // Delete/Backspace, arrows and undo/redo. See editorKeys.ts for why these must not get past here.
+  const handleKeyDown = hooks.useEventCallback((evt: KeyboardEvent): void => {
+    const action = getEditorKeyAction(evt)
+    if (!action) return
+    evt.stopPropagation()
+    if (action.type === 'block') return
+    evt.preventDefault()
+    if (action.type === 'undo') {
+      history.undo()
+    } else if (action.type === 'redo') {
+      history.redo()
+    } else if (selectedElement && action.type === 'delete') {
+      if (selectedElement.type === 'mapFrame') return
+      history.commitNow() // its own undo step, even straight after another edit
+      handleDeleteElement(selectedElement.id)
+    } else if (selectedElement && action.type === 'nudge') {
+      // Same rule as dragging (see Canvas's `interactive`): a viewer can't move a locked element.
+      if (viewerMode && selectedElement.locked && !isOwnElement(selectedElement.id)) return
+      const page = getPageSizePx(layout)
+      history.update((prev) => mapElement(prev, selectedElement.id, (element) => ({ ...element, ...nudgePosition(element, action.dx, action.dy, page) })))
+    }
+  })
+
+  // On <html>, the last stop before `document`, so menus, dialogs and React handlers inside the page
+  // all see the key first and only Experience Builder's own listener on `document` misses it.
+  React.useEffect(() => {
+    if (!isOpen) return
+    const root = document.documentElement
+    root.addEventListener('keydown', handleKeyDown)
+    return () => { root.removeEventListener('keydown', handleKeyDown) }
+  }, [isOpen, handleKeyDown])
+
   return (
     <Modal
       isOpen={isOpen}
       toggle={onClose}
       backdrop="static"
       className="print-export-layout-editor-dialog"
-      contentClassName="print-export-layout-editor-content"
+      contentClassName={EDITOR_CONTENT_CLASS}
     >
       <style>{MODAL_STYLE}</style>
       <ModalBody className="p-0 d-flex flex-column" style={{ height: '100%' }}>

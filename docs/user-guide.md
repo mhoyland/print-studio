@@ -199,6 +199,7 @@ The layout editor is where you design a page. It's the same editor viewers use f
 - **Tools (left):** click a tool, then click the page to place the element at its default size, or drag to draw it at the size you want. Press **Esc** to cancel.
 - **Layers:** every element on the page, front-most first. Use the eye to hide or show an element, the arrows to move it forward or back, the padlock to lock it, and the bin to delete it (select the element first).
 - **Page (centre):** drag elements to move them, and drag their edges to resize. While you drag, elements snap to the edges and centres of other elements and of the page, with a guide line showing the alignment. Zoom with the buttons underneath, or click **Fit**.
+- **Keyboard:** with an element selected, press **Delete** or **Backspace** to delete it, or the arrow keys to move it by 1 px (hold **Shift** for 10 px). The map can't be deleted. Press **Ctrl+Z** to undo.
 - **Properties (right):** settings for the selected element: its name, exact position and size, border, corner radius and background fill, plus the settings for its type (below).
 
 Click **Save layout** to keep your changes, then save the app.
