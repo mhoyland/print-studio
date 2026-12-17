@@ -49,6 +49,15 @@ In the widget's Setting panel:
 - **Templates** — add, duplicate, edit, import (from a local `.json` file), or save/load templates to/from Portal.
 - **Options** — allow app viewers to adjust the layout before exporting, and optionally add their own new elements.
 
+## Converting ArcGIS Pro layouts
+
+The `tools/` folder turns ArcGIS Pro layouts into Print Studio templates (`.json`), ready for **Import template…** in the widget. Keep its two files together.
+
+- **In ArcGIS Pro:** Catalog pane > Toolboxes > Add Toolbox > `tools/PrintStudio.pyt`, then run **Export Layouts to Print Studio**.
+- **From the command line:** `python tools/pagx_to_print_studio.py MyLayout.pagx` (any Python 3.8+). Reading an `.aprx` needs ArcGIS Pro's Python.
+
+Map frames, text, rectangles, horizontal and vertical lines, north arrows, scale bars, legends, tables and pictures are converted. Anything skipped or simplified is listed in the tool's messages, so check the result in the layout editor.
+
 ## Notes
 
 - The user guide lives in `docs/user-guide.md`, with screenshots in `docs/images/`. `node docs/build-help-page.mjs <folder>` (run inside the Experience Builder client) turns it into a web page; the demo site's copy is built with `node docs/build-help-page.mjs <demo site>/help/print-studio ../../`.

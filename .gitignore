@@ -1,5 +1,8 @@
 node_modules/
 *.log
+__pycache__/
+# Metadata ArcGIS Pro writes next to a Python toolbox
+*.pyt.xml
 .DS_Store
 
 # Internal design-reference screenshots used while building this widget — not needed to run or
