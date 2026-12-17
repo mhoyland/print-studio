@@ -1,6 +1,7 @@
 import MapView from 'esri/views/MapView'
 import * as reactiveUtils from 'esri/core/reactiveUtils'
 import type { MapFrameElement } from '../config'
+import type { OnRenderProgress } from './progress'
 import { computePrintAreaRect, type PrintAreaRect } from './printArea'
 import {
   PAGE_PX_PER_INCH, geometryFromScreenRect, groundMetersPerScreenPxAtCenter, loadGeometryOperators,
@@ -32,6 +33,7 @@ export interface MapCaptureOptions {
   targetDpi: number
   // True scale denominator (24000 for 1:24,000); undefined captures the current view.
   printScale?: number
+  onProgress?: OnRenderProgress
 }
 
 export interface MapCaptureResult {
@@ -48,7 +50,7 @@ const CSS_PX_PER_INCH = 96
 const RENDER_TIMEOUT_MS = 60000
 
 export async function captureMap (options: MapCaptureOptions): Promise<MapCaptureResult> {
-  const { view, mapFrame, targetDpi, printScale } = options
+  const { view, mapFrame, targetDpi, printScale, onProgress } = options
   const warnings: CaptureWarning[] = []
   try {
     await loadGeometryOperators()
@@ -59,7 +61,7 @@ export async function captureMap (options: MapCaptureOptions): Promise<MapCaptur
   const size = clampCaptureSize(mapFrame, targetDpi)
 
   if (printScale && view.type === '2d') {
-    const result = await withSizeFallback(size, mapFrame, targetDpi, warnings, async (width, height) => await captureAtScale(view, mapFrame, width, height, printScale))
+    const result = await withSizeFallback(size, mapFrame, targetDpi, warnings, async (width, height) => await captureAtScale(view, mapFrame, width, height, printScale, onProgress))
     if (result.geometry.scale !== null && Math.abs(result.geometry.scale - printScale) / printScale > 0.01) {
       warnings.push({ kind: 'scaleAdjusted', requestedScale: printScale, actualScale: Math.round(result.geometry.scale) })
     }
@@ -67,6 +69,7 @@ export async function captureMap (options: MapCaptureOptions): Promise<MapCaptur
   }
 
   if (printScale) warnings.push({ kind: 'scaleNotSupportedIn3d' })
+  onProgress?.({ step: 'picture', afterDrawing: false })
   const result = await withSizeFallback(size, mapFrame, targetDpi, warnings, async (width, height) => await captureCurrentView(view, mapFrame, width, height))
   return { ...result, warnings }
 }
@@ -123,7 +126,7 @@ function printAreaRectOf (view: __esri.MapView | __esri.SceneView, mapFrame: Map
   return computePrintAreaRect(width, height, mapFrame.w / mapFrame.h) ?? { x: 0, y: 0, width, height }
 }
 
-async function captureAtScale (view: __esri.MapView, mapFrame: MapFrameElement, width: number, height: number, printScale: number): Promise<Omit<MapCaptureResult, 'warnings'>> {
+async function captureAtScale (view: __esri.MapView, mapFrame: MapFrameElement, width: number, height: number, printScale: number, onProgress?: OnRenderProgress): Promise<Omit<MapCaptureResult, 'warnings'>> {
   const rect = printAreaRectOf(view, mapFrame)
   const centerX = rect.x + rect.width / 2
   const centerY = rect.y + rect.height / 2
@@ -163,7 +166,8 @@ async function captureAtScale (view: __esri.MapView, mapFrame: MapFrameElement, 
   })
   try {
     await offscreen.when()
-    await waitForRender(offscreen)
+    await waitForRender(offscreen, onProgress)
+    onProgress?.({ step: 'picture', afterDrawing: true })
     const screenshot = await offscreen.takeScreenshot({ width, height })
     const geometry = geometryFromScreenRect(offscreen, { x: 0, y: 0, width: cssWidth, height: cssHeight }, mapFrame.w)
     return { dataUrl: screenshot.dataUrl, geometry }
@@ -177,7 +181,15 @@ async function captureAtScale (view: __esri.MapView, mapFrame: MapFrameElement, 
 
 // Waits until every layer has drawn. `updating` can briefly read false before layer views start
 // loading, so it is checked again after a short pause.
-async function waitForRender (view: __esri.MapView): Promise<void> {
+async function waitForRender (view: __esri.MapView, onProgress?: OnRenderProgress): Promise<void> {
+  const progressHandle = onProgress && reactiveUtils.watch(
+    () => {
+      const drawing = view.allLayerViews.filter((layerView) => !layerView.suspended)
+      return [drawing.filter((layerView) => !layerView.updating).length, drawing.length]
+    },
+    ([drawn, total]) => { onProgress({ step: 'drawing', drawn, total }) },
+    { initial: true, equals: (a, b) => a?.[0] === b?.[0] && a?.[1] === b?.[1] }
+  )
   const settled = (async () => {
     for (let pass = 0; pass < 2; pass++) {
       await reactiveUtils.whenOnce(() => !view.updating)
@@ -193,6 +205,7 @@ async function waitForRender (view: __esri.MapView): Promise<void> {
     await Promise.race([settled, timeout])
   } finally {
     clearTimeout(timer)
+    progressHandle?.remove()
   }
 }
 

@@ -14,6 +14,7 @@ import { resolvePortalImageUrl } from './portalImage'
 import { getPageSizePx } from './pageSize'
 import { captureMap, type CaptureWarning } from './mapCapture'
 import { PAGE_PX_PER_INCH, type PrintGeometry } from './printGeometry'
+import type { OnRenderProgress } from './progress'
 import type { Painter } from './elementRenderers/painter'
 import { getTextTagValues, resolveTextTags, tagScale, type TextTagValues } from './textTags'
 
@@ -29,6 +30,8 @@ export interface RenderOptions {
   // Resolution of the captured map image. Defaults to the PNG's own EXPORT_PIXEL_SCALE (300dpi);
   // PDF export passes the widget's pdfMapDpi setting.
   mapDpi?: number
+  // Told each step as it starts, for showing progress.
+  onProgress?: OnRenderProgress
 }
 
 // The page-pixel space every element's x/y/w/h already lives in (see pageSize.ts) works out to about
@@ -65,7 +68,7 @@ export interface PreparedLayout {
 }
 
 export async function prepareLayout (options: RenderOptions): Promise<PreparedLayout> {
-  const { view, jimuMapView, layout, textOverrides = {} } = options
+  const { view, jimuMapView, layout, textOverrides = {}, onProgress } = options
 
   let mapImage: HTMLImageElement | null = null
   let printGeometry: PrintGeometry | null = null
@@ -79,17 +82,22 @@ export async function prepareLayout (options: RenderOptions): Promise<PreparedLa
       view,
       mapFrame,
       targetDpi: options.mapDpi ?? EXPORT_PIXEL_SCALE * PAGE_PX_PER_INCH,
-      printScale: options.printScale
+      printScale: options.printScale,
+      onProgress
     })
     mapImage = await loadImage(capture.dataUrl)
     printGeometry = capture.geometry
     captureWarnings = capture.warnings
   }
 
+  if (layout.elements.some((element) => element.type === 'image' || element.type === 'attributeTable' || element.type === 'popup')) {
+    onProgress?.({ step: 'contents' })
+  }
   const images = await preloadImages(layout.elements)
   const attributeRows = await preloadAttributeTableRows(layout.elements, jimuMapView)
   const popupData = await preloadPopupData(layout.elements, jimuMapView)
   const hasLegend = layout.elements.some((element) => element.type === 'legend')
+  if (hasLegend) onProgress?.({ step: 'legend' })
   const legendGroups = hasLegend ? await computeLegendGroups(view) : []
 
   const textTagValues = getTextTagValues({ printedAt: new Date(), scale: tagScale(options.printScale, printGeometry, captureWarnings), userName: options.userName ?? '' })
@@ -129,8 +137,7 @@ export function paintLayout (painter: Painter, prepared: PreparedLayout): void {
 }
 
 // PNG path: composites a prepared layout onto a canvas at EXPORT_PIXEL_SCALE (~300dpi). Used by the
-// PNG export and by the Preview tab, which keeps the prepared layout so its Download button can make
-// the file from exactly what it shows.
+// image exports and by the print preview, so the preview shows exactly what they save.
 export function paintToCanvas (prepared: PreparedLayout): HTMLCanvasElement {
   const { w, h } = prepared.pageSize
 

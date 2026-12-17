@@ -66,20 +66,20 @@ The jpg and png formats are images of the whole page at about 300 dpi.
 
 ### Previewing
 
-Click **Preview** to see the finished page over the app and check it before printing. It works with every map printing extent, including a set scale. The page opens fitted to the window; zoom in to check small text, symbols and map detail:
+Click **Preview** to see the finished page over the app and check it before printing. It works with every map printing extent, including a set scale. A progress bar shows each step while the page is made, for example how many map layers have been drawn. The page opens fitted to the window; zoom in to check small text, symbols and map detail:
 
 - **Zoom:** scroll the mouse wheel (or pinch on a trackpad) over the spot you want, or use the **−** and **+** buttons or keys.
 - **Pan:** drag the page, or use the arrow keys.
 - **Double-click** a spot to zoom in on it; double-click again to see the whole page.
 - **Fit page** (or the **0** key) shows the whole page; **Full detail** (or the **1** key) shows the page at its full print resolution.
 
-Click **Close** (or press **Esc**) to go back to the app when you're done. To save the file, use **Print** in the panel.
+Click the **✕** (or press **Esc**, or click the dimmed app around the preview) to go back to the app when you're done. To save the file, use **Print** in the panel.
 
 ![The preview](images/04-preview.png)
 
 ### Printing
 
-Click **Print**. The button shows **Printing…** while the page is made, and then your browser downloads the file, named after the template. Large pages at high resolution can take a few seconds.
+Click **Print**. The button shows **Printing…**, with a progress bar and the current step below it, while the page is made, and then your browser downloads the file, named after the template. Large pages at high resolution can take a few seconds.
 
 If a message appears under the buttons after printing, see [Messages and troubleshooting](#messages-and-troubleshooting).
 

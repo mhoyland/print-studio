@@ -1,4 +1,5 @@
 import { prepareLayout, paintLayout, type PreparedLayout, type RenderOptions } from '../exportRenderer'
+import { reportBlockingStep } from '../progress'
 import { downloadBlob } from '../exportFile'
 import { PAGE_PX_PER_INCH } from '../printGeometry'
 import { PdfPainter } from './pdfPainter'
@@ -39,6 +40,7 @@ export interface PdfExportOptions extends Omit<RenderOptions, 'mapDpi'>, PdfOpti
 export async function exportLayoutToPdf (options: PdfExportOptions): Promise<CaptureWarning[]> {
   const mapDpi = options.mapDpi ?? DEFAULT_PDF_MAP_DPI
   const prepared = await prepareLayout({ ...options, mapDpi })
+  await reportBlockingStep(options.onProgress, { step: 'file' })
   const { blob, warnings } = await buildPdf(prepared, { ...options, mapDpi })
   downloadBlob(blob, options.fileName)
   return warnings

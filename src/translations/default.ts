@@ -214,11 +214,19 @@ export default {
   uploadNewImageToPortalEllipsis: 'Upload new image to Portal…',
   portalUploadHint: 'PNG or SVG, up to 1MB. Uploads to your Portal content, then selects it.',
 
-  // Print preview tab (passed as parameters into printPreview.ts, which renders outside the React tree)
+  // Print preview window (PrintPreviewDialog.tsx)
+  previewTitleOf: 'Preview: {name}',
   preparingPreviewTitle: 'Preparing preview…',
-  preparingPreviewBody: 'Preparing print preview…',
   printPreviewFailedTitle: 'Print preview failed',
-  printPreviewFailedBody: 'Something went wrong generating the print preview. Close this tab and try again.',
+  printPreviewFailedBody: 'Something went wrong generating the print preview. Close this preview and try again.',
+  // Steps shown in the preview and under the Print button while the page is made (progress.ts).
+  progressDrawing: 'Drawing the map…',
+  progressDrawingLayers: 'Drawing the map: {drawn} of {total} layers',
+  progressPicture: 'Taking the map picture…',
+  progressContents: 'Loading images and tables…',
+  progressLegend: 'Building the legend…',
+  progressPage: 'Putting the page together…',
+  progressFile: 'Creating the file…',
   previewZoomIn: 'Zoom in (+)',
   previewZoomOut: 'Zoom out (−)',
   previewFitPage: 'Fit page',

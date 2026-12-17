@@ -1,5 +1,6 @@
 import { paintToCanvas, prepareLayout, type RenderOptions } from './exportRenderer'
 import type { CaptureWarning } from './mapCapture'
+import { reportBlockingStep } from './progress'
 
 // Output formats offered by the widget's Format choice (like the built-in Print widget's).
 export type ExportFormat = 'jpg' | 'pdf' | 'png'
@@ -38,9 +39,10 @@ export async function canvasToImageBlob (canvas: HTMLCanvasElement, format: Imag
 }
 
 // Image export (the Export button with File format = jpg or png): the whole page at ~300dpi, the
-// same image the Preview tab shows.
+// same image the preview shows.
 export async function exportLayoutToImage (options: RenderOptions & { fileName: string; format: ImageFormat }): Promise<CaptureWarning[]> {
   const prepared = await prepareLayout(options)
+  await reportBlockingStep(options.onProgress, { step: 'file' })
   downloadBlob(await canvasToImageBlob(paintToCanvas(prepared), options.format), options.fileName)
   return prepared.captureWarnings
 }

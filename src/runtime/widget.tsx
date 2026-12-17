@@ -1,6 +1,6 @@
 import { React, Immutable, hooks, ReactRedux, WidgetState, type AllWidgetProps, type IMState } from 'jimu-core'
 import { JimuMapViewComponent, type JimuMapView } from 'jimu-arcgis'
-import { Button, Checkbox, Label, Select, Option, Radio, NumericInput } from 'jimu-ui'
+import { Button, Checkbox, Label, Progress, Select, Option, Radio, NumericInput } from 'jimu-ui'
 import * as reactiveUtils from 'esri/core/reactiveUtils'
 import { ArrowLeftOutlined } from 'jimu-icons/outlined/directional/arrow-left'
 import { EditOutlined } from 'jimu-icons/outlined/editor/edit'
@@ -10,10 +10,12 @@ import { ResetOutlined } from 'jimu-icons/outlined/editor/reset'
 import { ExportOutlined } from 'jimu-icons/outlined/editor/export'
 import { DuplicateOutlined } from 'jimu-icons/outlined/editor/duplicate'
 import type { IMConfig, Layout, TextElement } from '../config'
-import { openPrintPreview } from './printPreview'
+import PrintPreviewDialog from './PrintPreviewDialog'
+import type { RenderOptions } from './exportRenderer'
 import { exportLayoutToPdf, DEFAULT_PDF_MAP_DPI, type PdfMapDpi } from './pdf/exportPdf'
 import { exportLayoutToImage, toFileName, type ExportFormat } from './exportFile'
 import type { CaptureWarning } from './mapCapture'
+import { createProgressReporter, type ProgressView, type RenderProgress } from './progress'
 import { formatScale, isValidScale } from './printScale'
 import { loadGeometryOperators, trueScaleAtScreenPoint } from './printGeometry'
 import { computePrintAreaRect } from './printArea'
@@ -39,11 +41,14 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
   const [jimuMapView, setJimuMapView] = React.useState<JimuMapView>(null)
   const [textValues, setTextValues] = React.useState<{ [elementId: string]: string }>({})
   const [showPrintArea, setShowPrintArea] = React.useState(false)
+  const [isPreviewOpen, setIsPreviewOpen] = React.useState(false)
+  const [previewOptions, setPreviewOptions] = React.useState<RenderOptions>(null)
   const [printPreviewError, setPrintPreviewError] = React.useState<string>(null)
   // The Format choice (like the built-in Print widget's): what Export downloads, and what the Preview
   // tab's Download button saves. PDF by default — sharper than PNG, and georeferenced.
   const [format, setFormat] = React.useState<ExportFormat>('pdf')
   const [isExporting, setIsExporting] = React.useState(false)
+  const [exportProgress, setExportProgress] = React.useState<ProgressView>(null)
   const [exportError, setExportError] = React.useState<string>(null)
   // Phase 14, chosen by the viewer in the Advanced section (like the built-in Print widget): how the
   // map's extent/scale is decided, the typed scale for 'setScale', and the PDF map resolution. Plus
@@ -196,35 +201,36 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
     setTextValues((prev) => ({ ...prev, [elementId]: value }))
   }
 
-  // Preview opens as an overlay over the app (printPreview.ts), not a new tab, so the app's tab stays in
+  // Preview opens as a dialog over the app (PrintPreviewDialog.tsx), not a new tab, so the app's tab stays in
   // front and a print-scale map can finish drawing off-screen.
   // For the {user} text tag (textTags.ts): the signed-in user's full name, else their username.
   const userName = props.user?.fullName || props.user?.username || ''
+
+  const describeProgress = (progress: RenderProgress): string => {
+    switch (progress.step) {
+      case 'drawing':
+        return progress.total > 0
+          ? translate('progressDrawingLayers', { drawn: progress.drawn, total: progress.total })
+          : translate('progressDrawing')
+      case 'picture':
+        return translate('progressPicture')
+      case 'contents':
+        return translate('progressContents')
+      case 'legend':
+        return translate('progressLegend')
+      case 'page':
+        return translate('progressPage')
+      case 'file':
+        return translate('progressFile')
+    }
+  }
 
   const onPrintPreviewClick = (): void => {
     if (!jimuMapView?.view || !layout) return
     setPrintPreviewError(null)
     setCaptureWarnings([])
-    openPrintPreview({
-      view: jimuMapView.view,
-      jimuMapView,
-      layout,
-      textOverrides: textValues,
-      userName,
-      printScale,
-      labels: {
-        preparingPreviewTitle: translate('preparingPreviewTitle'),
-        preparingPreviewBody: translate('preparingPreviewBody'),
-        printPreviewFailedTitle: translate('printPreviewFailedTitle'),
-        printPreviewFailedBody: translate('printPreviewFailedBody'),
-        close: translate('close'),
-        zoomIn: translate('previewZoomIn'),
-        zoomOut: translate('previewZoomOut'),
-        fitPage: translate('previewFitPage'),
-        fullDetail: translate('previewFullDetail'),
-        zoomHint: translate('previewZoomHint')
-      }
-    }).then(setCaptureWarnings).catch(() => { setPrintPreviewError(translate('printPreviewFailed')) })
+    setPreviewOptions({ view: jimuMapView.view, jimuMapView, layout, textOverrides: textValues, userName, printScale })
+    setIsPreviewOpen(true)
   }
 
   // Export downloads straight away in the chosen format. Unlike Preview there's no pop-up to open, so
@@ -236,7 +242,7 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
     setPrintPreviewError(null)
     setCaptureWarnings([])
     setIsExporting(true)
-    const renderOptions = { view: jimuMapView.view, jimuMapView, layout, textOverrides: textValues, userName, printScale, fileName: toFileName(layout.name, format) }
+    const renderOptions = { view: jimuMapView.view, jimuMapView, layout, textOverrides: textValues, userName, printScale, fileName: toFileName(layout.name, format), onProgress: createProgressReporter(describeProgress, setExportProgress) }
     try {
       const warnings = format === 'pdf'
         ? await exportLayoutToPdf({ ...renderOptions, mapDpi: pdfMapDpi, geoPdf })
@@ -247,6 +253,7 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
       setExportError(translate('exportFailed'))
     } finally {
       setIsExporting(false)
+      setExportProgress(null)
     }
   }
 
@@ -561,12 +568,27 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
                 {isExporting ? translate('printingButton') : translate('printButton')}
               </Button>
             </div>
+            {exportProgress && (
+              <div className="small mt-2" style={{ flexShrink: 0 }}>
+                <Progress type="linear" value={exportProgress.percent} thickness={4} />
+                <div role="status" aria-live="polite" className="mt-1">{exportProgress.text}</div>
+              </div>
+            )}
             {exportError && <div role="alert" className="mt-2" style={{ color: 'var(--sys-color-error)', flexShrink: 0 }}>{exportError}</div>}
             {captureWarnings.length > 0 && (
               <div role="status" className="small mt-2" style={{ color: 'var(--sys-color-warning-dark, #8a6100)', flexShrink: 0 }}>
                 {captureWarnings.map((warning, index) => <div key={index}>{describeWarning(warning)}</div>)}
               </div>
             )}
+
+            <PrintPreviewDialog
+              isOpen={isPreviewOpen}
+              options={previewOptions}
+              describeProgress={describeProgress}
+              onClose={() => { setIsPreviewOpen(false) }}
+              onWarnings={setCaptureWarnings}
+              onError={() => { setPrintPreviewError(translate('printPreviewFailed')) }}
+            />
 
             {(props.config.allowViewerLayoutEdit || allowCreateTemplates) && (
               <React.Suspense fallback={null}>
